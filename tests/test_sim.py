@@ -801,6 +801,26 @@ class SimulatorIntegrationTestCase(FHDLTestCase):
         with self.assertSimulation(m) as sim:
             sim.add_clock(Period(s=1), if_exists=True)
 
+    def test_add_clock_period_too_short(self):
+        m = Module()
+        s = Signal()
+        m.d.sync += s.eq(~s)
+        for period in (Period(), Period(fs=1), Period(fs=-2)):
+            with self.subTest(period=period):
+                sim = Simulator(m)
+                with self.assertRaisesRegex(ValueError,
+                        r"^Clock period must be at least 2 fs$"):
+                    sim.add_clock(period)
+                sim.add_clock(Period(fs=2))
+        with self.assertSimulation(m) as sim:
+            sim.add_clock(Period(fs=2))
+
+            async def process(ctx):
+                for time in (1, 3, 5):
+                    await ctx.tick()
+                    self.assertEqual(ctx.elapsed_time(), Period(fs=time))
+            sim.add_testbench(process)
+
     def test_add_clock_deprecated(self):
         m = Module()
         s = Signal()

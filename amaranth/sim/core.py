@@ -99,6 +99,8 @@ class Simulator:
             a clock domain with that name, and :py:`if_exists` is :py:`False`.
         :exc:`~amaranth.hdl.DriverConflict`
             If :py:`domain` already has a clock driving it.
+        :exc:`ValueError`
+            If :py:`period` is less than two femtoseconds.
         :exc:`RuntimeError`
             If the simulation has been advanced since its creation or last reset.
         """
@@ -127,6 +129,9 @@ class Simulator:
                 f" in the future.",
                 DeprecationWarning, stacklevel=1)
             period = Period(s=period)
+
+        if period.femtoseconds < 2:
+            raise ValueError("Clock period must be at least 2 fs")
 
         if phase is None:
             phase = period / 2
