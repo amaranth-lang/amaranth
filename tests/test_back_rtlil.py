@@ -2116,6 +2116,24 @@ class DetailTestCase(RTLILTestCase):
         """)
 
 class ComponentTestCase(RTLILTestCase):
+    def test_component(self):
+        class MyComponent(wiring.Component):
+            i: wiring.In(unsigned(8))
+            o: wiring.Out(unsigned(8))
+
+            def elaborate(self, platform):
+                return Module()
+
+        self.assertRTLIL(MyComponent(), None, R"""
+        attribute \generator "Amaranth"
+        attribute \top 1
+        module \top
+        wire width 8 input 0 \i
+        wire width 8 output 1 \o
+        connect \o 8'00000000
+        end
+        """)
+
     def test_constant_output_attributes(self):
         class MyComponent(wiring.Component):
             first: wiring.Out(1)
@@ -2138,23 +2156,5 @@ class ComponentTestCase(RTLILTestCase):
         wire width 1 output 1 \second
         connect \first 1'0
         connect \second 1'0
-        end
-        """)
-
-    def test_component(self):
-        class MyComponent(wiring.Component):
-            i: wiring.In(unsigned(8))
-            o: wiring.Out(unsigned(8))
-
-            def elaborate(self, platform):
-                return Module()
-
-        self.assertRTLIL(MyComponent(), None, R"""
-        attribute \generator "Amaranth"
-        attribute \top 1
-        module \top
-        wire width 8 input 0 \i
-        wire width 8 output 1 \o
-        connect \o 8'00000000
         end
         """)
