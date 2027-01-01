@@ -4,7 +4,7 @@ import re
 from amaranth.back import rtlil
 from amaranth.hdl import *
 from amaranth.hdl._ast import *
-from amaranth.lib import memory, wiring, data, enum
+from amaranth.lib import memory, wiring, data, enum, stream
 
 from .utils import *
 
@@ -2116,6 +2116,26 @@ class DetailTestCase(RTLILTestCase):
         """)
 
 class ComponentTestCase(RTLILTestCase):
+    def test_constant_stream_ports(self):
+        class MyComponent(wiring.Component):
+            sink: wiring.In(stream.Signature(8, always_valid=True))
+            source: wiring.Out(stream.Signature(8, always_ready=True))
+
+            def elaborate(self, platform):
+                m = Module()
+                m.d.comb += [
+                    self.source.payload.eq(self.sink.payload),
+                    self.source.valid.eq(self.sink.valid),
+                    self.sink.ready.eq(self.source.ready),
+                ]
+                return m
+
+        text = rtlil.convert(MyComponent(), emit_src=False)
+        self.assertNotIn("sink__valid", text)
+        self.assertNotIn("source__ready", text)
+        for name in ("sink__payload", "sink__ready", "source__payload", "source__valid"):
+            self.assertIn(name, text)
+
     def test_component(self):
         class MyComponent(wiring.Component):
             i: wiring.In(unsigned(8))
