@@ -2133,3 +2133,28 @@ class ComponentTestCase(RTLILTestCase):
         connect \o 8'00000000
         end
         """)
+
+    def test_constant_output_attributes(self):
+        class MyComponent(wiring.Component):
+            first: wiring.Out(1)
+            second: wiring.Out(1)
+
+            def elaborate(self, platform):
+                m = Module()
+                self.first.attrs["foo"] = 1
+                self.second.attrs["bar"] = 1
+                m.d.comb += [self.first.eq(0), self.second.eq(0)]
+                return m
+
+        self.assertRTLIL(MyComponent(), None, R"""
+        attribute \generator "Amaranth"
+        attribute \top 1
+        module \top
+        attribute \foo 1
+        wire width 1 output 0 \first
+        attribute \bar 1
+        wire width 1 output 1 \second
+        connect \first 1'0
+        connect \second 1'0
+        end
+        """)

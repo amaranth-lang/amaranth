@@ -412,6 +412,7 @@ class ModuleEmitter:
         # squashed if several signals end up aliasing the same driven wire.
         self.memories = {} # cell idx -> MemoryInfo
         self.value_names = {} # value -> signal or port name
+        self.constant_ports = {} # name -> (attributes, source location)
         self.value_attrs = {} # value -> dict
         self.value_src_loc = {} # value -> source location
         self.sigport_wires = {} # signal or port name -> (wire, value)
@@ -498,9 +499,13 @@ class ModuleEmitter:
             # (3) populated by some other signal aliasing the same nets. In the last case, we will
             # glue attributes for these signals together, but synthesizers (including Yosys, when
             # the design is flattened) will do that anyway, so it doesn't matter.
-            attrs = self.value_attrs.setdefault(value, {})
+            if value.is_const:
+                # Equal constants do not imply that the signals are aliases.
+                attrs = {}
+            else:
+                attrs = self.value_attrs.setdefault(value, {})
+                self.value_src_loc[value] = signal.src_loc
             attrs.update(signal.attrs)
-            self.value_src_loc[value] = signal.src_loc
 
             field = self.netlist.signal_fields[signal][()]
             if field.enum_name is not None:
@@ -512,6 +517,8 @@ class ModuleEmitter:
             if name in self.module.ports:
                 port_value, _flow = self.module.ports[name]
                 assert value == port_value
+                if value.is_const:
+                    self.constant_ports[name] = (attrs, signal.src_loc)
                 self.name_map[signal] = (*self.module.name, name)
             else:
                 shape = signal.shape()
@@ -527,10 +534,14 @@ class ModuleEmitter:
             signed = False
             if name in named_signals:
                 signed = named_signals[name].shape().signed
+            if value.is_const:
+                attrs, src_loc = self.constant_ports.get(name, ({}, None))
+            else:
+                attrs = self.value_attrs.get(value, {})
+                src_loc = self.value_src_loc.get(value)
             wire = self.builder.wire(width=len(value), signed=signed,
                                      port_kind=flow.value,
-                                     name=name, attrs=self.value_attrs.get(value, {}),
-                                     src_loc=self.value_src_loc.get(value))
+                                     name=name, attrs=attrs, src_loc=src_loc)
             self.sigport_wires[name] = (wire, value)
             if flow == _nir.ModuleNetFlow.Output:
                 continue
