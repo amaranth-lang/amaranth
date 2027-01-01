@@ -1987,6 +1987,22 @@ class SimulatorRegressionTestCase(FHDLTestCase):
             (True, False, 1),
         ])
 
+    def test_oneshot_delay_and_change(self):
+        a = Signal()
+
+        async def driver(ctx):
+            await ctx.delay(Period(us=1))
+            ctx.set(a, 1)
+
+        async def monitor(ctx):
+            expired, value = await ctx.delay(Period(us=1)).changed(a)
+            self.assertEqual((expired, value), (True, 0))
+
+        sim = Simulator(Module())
+        sim.add_testbench(driver)
+        sim.add_testbench(monitor)
+        sim.run()
+
     def test_broken_multiedge(self):
         a = Signal()
 

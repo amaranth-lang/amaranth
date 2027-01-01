@@ -556,7 +556,9 @@ class _PyTriggerState:
     def activate(self):
         if self._combination._process.waits_on is self:
             self._active.add(self)
-        else:
+        elif not self._oneshot:
+            # A second wakeup before the process resumes can only drop an
+            # event if the process expects to iterate this trigger again.
             self._broken = True
 
     def compute_result(self):
@@ -579,6 +581,8 @@ class _PyTriggerState:
         self._combination._process.runnable = True
         self._combination._process.waits_on = None
         self._triggers_hit.clear()
+        if self._oneshot:
+            return
         for waker, interval_fs in self._delay_wakers.items():
             self._engine.state.set_delay_waker(interval_fs, waker)
 
